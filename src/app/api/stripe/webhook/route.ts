@@ -1,11 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import Stripe from "stripe";
-
-const stripe = new Stripe(process.env.STRIPE_SECRET_KEY!, {
-  apiVersion: "2026-01-28.clover",
-});
-
-const webhookSecret = process.env.STRIPE_WEBHOOK_SECRET!;
+import { getStripe } from "@/lib/stripe";
 
 export async function POST(req: NextRequest) {
   try {
@@ -22,6 +17,17 @@ export async function POST(req: NextRequest) {
         { status: 400 }
       );
     }
+
+    const webhookSecret = process.env.STRIPE_WEBHOOK_SECRET;
+    if (!webhookSecret) {
+      console.error("STRIPE_WEBHOOK_SECRET is not set");
+      return NextResponse.json(
+        { error: "Webhook is not configured" },
+        { status: 500 }
+      );
+    }
+
+    const stripe = getStripe();
 
     // Verify the webhook signature
     let event: Stripe.Event;

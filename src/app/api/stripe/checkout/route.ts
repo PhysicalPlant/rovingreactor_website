@@ -1,9 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import Stripe from "stripe";
-
-const stripe = new Stripe(process.env.STRIPE_SECRET_KEY!, {
-  apiVersion: "2026-01-28.clover",
-});
+import { getStripe } from "@/lib/stripe";
 
 // Map monthly tiers to Stripe price IDs
 // TODO: Replace these with your actual Stripe price IDs from the dashboard
@@ -33,6 +29,7 @@ export async function POST(req: NextRequest) {
       );
     }
 
+    const stripe = getStripe();
     const baseUrl = process.env.BASE_URL || "https://www.rovingreactor.org";
 
     // Handle one-time donations
