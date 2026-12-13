@@ -1,16 +1,20 @@
 "use client";
 import Link from "next/link";
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect, useLayoutEffect, useRef } from "react";
 import Image from "next/image";
 import EmailSignup from "./EmailSignup";
 import { usePathname, useRouter } from "next/navigation";
 
 export default function Navigation() {
   const [isMenuOpen, setIsMenuOpen] = useState(false);
+  const [isCompact, setIsCompact] = useState(false);
   const [isExhibitsDropdownOpen, setIsExhibitsDropdownOpen] = useState(false);
   const [isHomeDropdownOpen, setIsHomeDropdownOpen] = useState(false);
   const exhibitsDropdownRef = useRef<HTMLLIElement>(null);
   const homeDropdownRef = useRef<HTMLLIElement>(null);
+  const rowRef = useRef<HTMLDivElement>(null);
+  const logoRef = useRef<HTMLAnchorElement>(null);
+  const desktopNavRef = useRef<HTMLDivElement>(null);
   const pathname = usePathname();
   const router = useRouter();
   const isSoupPage = pathname?.startsWith("/soup");
@@ -37,6 +41,47 @@ export default function Navigation() {
     };
   }, []);
 
+  useLayoutEffect(() => {
+    const row = rowRef.current;
+    const logo = logoRef.current;
+    const desktop = desktopNavRef.current;
+    if (!row || !logo || !desktop) return;
+
+    const measure = () => {
+      const probe = document.createElement("div");
+      probe.style.cssText =
+        "position:absolute;left:0;top:0;visibility:hidden;pointer-events:none;display:flex;width:0;height:0;overflow:hidden;";
+      const clone = desktop.cloneNode(true) as HTMLElement;
+      clone.style.display = "flex";
+      clone.style.flex = "0 1 auto";
+      clone.style.width = "auto";
+      probe.appendChild(clone);
+      document.body.appendChild(probe);
+      const desktopWidth = clone.offsetWidth;
+      const marginLeft = parseFloat(getComputedStyle(clone).marginLeft) || 0;
+      probe.remove();
+
+      const tooNarrow = logo.offsetWidth + desktopWidth + marginLeft > row.clientWidth;
+      setIsCompact(tooNarrow);
+      if (!tooNarrow) setIsMenuOpen(false);
+    };
+
+    let cancelled = false;
+    const update = () => {
+      if (!cancelled) measure();
+    };
+
+    update();
+    const observer = new ResizeObserver(update);
+    observer.observe(row);
+    document.fonts?.ready.then(update);
+
+    return () => {
+      cancelled = true;
+      observer.disconnect();
+    };
+  }, []);
+
   return (
     <nav
       className={`${
@@ -44,24 +89,30 @@ export default function Navigation() {
       } shadow-md w-full fixed top-0 left-0 z-50`}
     >
       <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 h-14">
-        <div className="flex items-center justify-between h-full">
+        <div ref={rowRef} className="flex items-center justify-between h-full">
           {/* Logo and company name */}
           <Link
+            ref={logoRef}
             href="/"
-            className="flex items-center space-x-2 group opacity-90 hover:opacity-100 transition-all duration-300"
+            className="flex shrink-0 items-center space-x-2 group opacity-90 hover:opacity-100 transition-all duration-300"
           >
             <Image
               src="/img/RR-logo-vector.svg"
               alt="Roving Reactor Logo"
               width={250}
-              height={40}
-              className="transition-all duration-300 group-hover:filter group-hover:drop-shadow-[0_0_8px_rgba(255,255,255,0.5)] drop-shadow-[-2px_-2px_0px_rgba(0,0,0,0.5)]"
+              height={60}
+              className="h-auto w-[250px] max-w-none shrink-0 transition-all duration-300 group-hover:filter group-hover:drop-shadow-[0_0_8px_rgba(255,255,255,0.5)] drop-shadow-[-2px_-2px_0px_rgba(0,0,0,0.5)]"
             />
           </Link>
 
           {/* Desktop navigation */}
-          <div className="hidden md:flex items-center flex-1 justify-end ml-12 space-x-8">
-            <ul className="flex gap-6 font-gabarito uppercase text-sm text-white">
+          <div
+            ref={desktopNavRef}
+            className={`${
+              isCompact ? "hidden" : "flex"
+            } items-center flex-1 justify-end ml-12 space-x-8`}
+          >
+            <ul className="flex gap-6 whitespace-nowrap font-gabarito uppercase text-sm text-white">
               <li className="relative" ref={exhibitsDropdownRef}>
                 <button
                   className="text-white hover:text-gray-300 flex items-center gap-1"
@@ -137,14 +188,6 @@ export default function Navigation() {
                   News
                 </Link>
               </li>
-              <li>
-                <Link
-                  href="/contact#donate"
-                  className="bg-white text-blue-600 hover:bg-gray-100 px-4 py-2 rounded-md font-medium transition-colors"
-                >
-                  DONATE
-                </Link>
-              </li>
             </ul>
 
             <div className="flex items-center min-w-[300px]">
@@ -160,7 +203,7 @@ export default function Navigation() {
 
           {/* Hamburger button */}
           <button
-            className="md:hidden p-2"
+            className={`${isCompact ? "flex" : "hidden"} shrink-0 p-2`}
             onClick={() => setIsMenuOpen(!isMenuOpen)}
             aria-label="Toggle menu"
           >
@@ -183,9 +226,9 @@ export default function Navigation() {
         </div>
 
         {/* Mobile menu */}
-        {isMenuOpen && (
+        {isCompact && isMenuOpen && (
           <div
-            className={`md:hidden ${
+            className={`${
               isSoupPage ? "bg-orange-800" : "bg-slate-800"
             } py-4 shadow-md`}
           >
@@ -242,15 +285,6 @@ export default function Navigation() {
                   onClick={() => setIsMenuOpen(false)}
                 >
                   News
-                </Link>
-              </li>
-              <li>
-                <Link
-                  href="/contact#donate"
-                  className="block bg-white text-blue-600 hover:bg-gray-100 px-4 py-2 rounded-md font-medium transition-colors text-center"
-                  onClick={() => setIsMenuOpen(false)}
-                >
-                  DONATE
                 </Link>
               </li>
               <li className="pt-2">

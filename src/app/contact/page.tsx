@@ -3,6 +3,9 @@ import React, { useState, useEffect } from "react";
 import Footer from "../components/Footer";
 import Image from "next/image";
 import { Tabs, Tab, Box } from "@mui/material";
+import { useRouter } from "next/navigation";
+
+const donationsEnabled = false;
 
 function DonateForm() {
   const [frequency, setFrequency] = useState<"one_time" | "monthly">(
@@ -191,6 +194,7 @@ function DonateForm() {
 }
 
 export default function Contact() {
+  const router = useRouter();
   const [formData, setFormData] = useState({
     name: "",
     email: "",
@@ -204,20 +208,25 @@ export default function Contact() {
     "idle" | "loading" | "success" | "error"
   >("idle");
   const [errorMessage, setErrorMessage] = useState("");
-  const [tabIndex, setTabIndex] = useState(1); // Default to Donate tab (index 1)
+  const [tabIndex, setTabIndex] = useState(0);
   const [showDonationSuccess, setShowDonationSuccess] = useState(false);
 
   useEffect(() => {
+    if (!donationsEnabled && window.location.hash === "#donate") {
+      router.replace("/");
+      return;
+    }
+
     // Check for donation success parameter
     const urlParams = new URLSearchParams(window.location.search);
-    if (urlParams.get("success") === "true") {
+    if (donationsEnabled && urlParams.get("success") === "true") {
       setShowDonationSuccess(true);
       setTabIndex(1); // Show Donate tab
       // Clean up URL after a brief delay to ensure state is set
       setTimeout(() => {
         window.history.replaceState({}, "", "/contact#donate");
       }, 100);
-    } else {
+    } else if (donationsEnabled) {
       // Check hash on mount - only switch to Contact if explicitly requested
       const hash = window.location.hash;
       if (hash === "#contact") {
@@ -231,6 +240,10 @@ export default function Contact() {
     // Listen for hash changes
     const handleHashChange = () => {
       const hash = window.location.hash;
+      if (!donationsEnabled) {
+        if (hash === "#donate") router.replace("/");
+        return;
+      }
       if (hash === "#contact") {
         setTabIndex(0);
       } else {
@@ -240,7 +253,7 @@ export default function Contact() {
 
     window.addEventListener("hashchange", handleHashChange);
     return () => window.removeEventListener("hashchange", handleHashChange);
-  }, []);
+  }, [router]);
 
   const handleChange = (event: React.SyntheticEvent, newIndex: number) => {
     setTabIndex(newIndex);
@@ -295,6 +308,7 @@ export default function Contact() {
       <main className="relative pt-[calc(3.5rem+1px)] md:pt-8 mt-6 md:mt-8 pb-0">
         <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 pb-0">
           {/* Material UI Tabs Navigation */}
+          {donationsEnabled && (
           <Box sx={{ borderBottom: 1, borderColor: "divider" }}>
             <Tabs
               value={tabIndex}
@@ -334,10 +348,11 @@ export default function Contact() {
               />
             </Tabs>
           </Box>
+          )}
 
           {/* Tab Content */}
           <Box sx={{ p: 2 }}>
-            {tabIndex === 0 && (
+            {(tabIndex === 0 || !donationsEnabled) && (
               <>
                 <h1 className="text-5xl text-white mb-6">Get in Touch</h1>
                 <p className="text-white mb-6 max-w-2xl">
@@ -476,7 +491,7 @@ export default function Contact() {
               </>
             )}
 
-            {tabIndex === 1 && (
+            {donationsEnabled && tabIndex === 1 && (
               <>
                 {showDonationSuccess && (
                   <div className="bg-green-900/30 border border-green-500 rounded-md p-6 mb-6">
